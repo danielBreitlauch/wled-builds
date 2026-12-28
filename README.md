@@ -7,7 +7,7 @@ Builds stock [WLED](https://github.com/wled/WLED) releases with the usermods my 
 | `wled_dht` | `ESP32_PIR_RELAY_DHT` | PIR, multi relay, DHT | PIR pin (default 32), relay pin (default 17) | DHT22 on GPIO 16, one relay |
 | `wled_pir` | `ESP32_PIR` | PIR | PIR pin (default 21), switch pin (default 19) | |
 | `wled_dht_esp8266` | `ESP8266_DHT` | DHT | | DHT22 on GPIO 1 |
-| `wled_staircase` | `ESP32_STAIRCASE` | [Distance_Staircase](usermods/Distance_Staircase) | all pins | |
+| `wled_staircase` | `ESP32_STAIRCASE` | [Animated_Staircase](usermods/Animated_Staircase) with position sensor | all pins, `usePositionSensor` | |
 | `wled_athom_audio` | `ESP32_ATHOM_AUDIO` | audioreactive | all pins (defaults match the Athom Sound Reactive Controller) | |
 
 `wled_dht_esp8266` is for an ESP8266, all others for the classic ESP32, each with 4 MB flash. Only `wled_athom_audio` includes `audioreactive`. `wled_dht`, `wled_pir` and `wled_dht_esp8266` leave out features their devices don't use, such as Alexa, Hue sync, infrared and 2D.
@@ -16,6 +16,8 @@ Builds stock [WLED](https://github.com/wled/WLED) releases with the usermods my 
 
 - `platformio_override.ini`: one `[env:...]` block per kind of device
 - `usermods/<name>/`: own usermods, copied into WLED before each build
+  - `Animated_Staircase`: WLED's own usermod plus the position sensor, from the branch [`staircase-position-sensor`](https://github.com/danielBreitlauch/WLED/tree/staircase-position-sensor). It replaces the version that comes with WLED. Once a stable WLED release includes the position sensor, delete this folder.
+  - `Distance_Staircase`: the older staircase usermod, not used by any build. Its settings have different names.
 - `.github/workflows/build.yml`: checks daily for a new stable WLED release and builds everything
 - `devenv.nix`: tools for building locally
 
