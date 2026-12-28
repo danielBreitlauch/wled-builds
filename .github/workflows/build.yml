@@ -1,0 +1,102 @@
+name: Build custom WLED
+
+on:
+  schedule:
+    - cron: "23 4 * * *"      # looks for a new stable WLED release once a day
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "WLED tag, e.g. v16.1.0 (empty = latest stable)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: build
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${WANTED:-$(gh api repos/wled/WLED/releases/latest --jq .tag_name)}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "Unexpected tag: $tag"; exit 1; }
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            build=false
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: mine
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: wled/WLED
+          ref: ${{ needs.check.outputs.tag }}
+          path: wled
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: wled/.nvmrc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build all environments
+        working-directory: wled
+        run: |
+          set -euo pipefail
+          cp ../mine/platformio_override.ini .
+          # own usermods: usermods/<name>/ in this repo
+          if [ -d ../mine/usermods ]; then cp -r ../mine/usermods/. usermods/; fi
+          # WLED reads this and reports it to Home Assistant as its update source
+          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY"
+          npm ci
+          pip install -r requirements.txt
+          pio run
+          ls -l build_output/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: wled/build_output/release/*
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: fw
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" fw/* --clobber
+          else
+            pre=""; [[ "$TAG" == *-* ]] && pre="--prerelease"
+            gh release create "$TAG" fw/* $pre --title "WLED $TAG (custom)" \
+              --notes "Custom build of https://github.com/wled/WLED/releases/tag/$TAG"
+          fi

@@ -1,0 +1,9 @@
+.DS_Store
+.idea
+.devenv*
+.direnv
+devenv.local.nix
+.env
+.claude/
+# WLED checkout and firmware made by wled-build
+/.wled/
