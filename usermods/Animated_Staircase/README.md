@@ -120,7 +120,8 @@ every step. Then change these settings on the _Usermod_ Settings page:
 | positionEcho_pin       | Echo pin of the position sensor                                               | -1      |
 | position-sensor-at-top | Enable if the sensor is at the end with the last segment, disable otherwise   | true    |
 | stairs-length-cm       | Distance from the sensor to a person on the furthest step (50 - 400)          | 300     |
-| steps-ahead            | Number of steps to light up ahead of the person                               | 3       |
+| steps-ahead-up         | Number of steps to light up ahead of a person walking up                      | 3       |
+| steps-ahead-down       | Number of steps to light up ahead of a person walking down                    | 3       |
 | invite-time-s          | Time after which the light goes off again if nobody steps onto the stairs     | 7       |
 | position-sensor-mqtt   | Publish the distance and completed walks, see [MQTT](#mqtt)                   | false   |
 
@@ -133,7 +134,7 @@ below the distance to the wall or floor behind the stairs, otherwise the stairca
 
 - The light goes off shortly after the person has left the stairs at the other end, without waiting for the on time.
 - The whole staircase lights up if several people walk at the same time and the sensor cannot see the one in front,
-  or if somebody turns around.
+  if somebody turns around, or if the sensor loses sight of the person for more than two seconds.
 - The measurement can delay WLED by up to 24 ms at 400 cm, less with a shorter length. It is only active while the staircase is lit.
 
 ### Animation triggering through the API
@@ -160,16 +161,21 @@ curl -X POST -H "Content-Type: application/json" \
 You can publish a message with either `up` or `down` on topic `/swipe` to trigger animation.
 You can also use `on` or `off` for enabling or disabling the usermod.
 
-With a [position sensor](#following-the-person-with-a-position-sensor) and `position-sensor-mqtt` enabled, these messages are
-published below the device topic:
+These messages are published below the device topic. The last three need a
+[position sensor](#following-the-person-with-a-position-sensor) and `position-sensor-mqtt` enabled:
 
 | Topic              | Payload                                                                                                   |
 |--------------------|-----------------------------------------------------------------------------------------------------------|
+| `/motion/0`        | `on` while the top sensor is triggered, otherwise `off`                                                   |
+| `/motion/1`        | `on` while the bottom sensor is triggered, otherwise `off`                                                |
 | `/distance/0`      | Distance between the sensor and the person in cm, `0` if nobody is on the stairs. At most twice a second. |
 | `/motion/WentUp`   | `on` after somebody walked all the way up, `off` 3 seconds later                                          |
 | `/motion/WentDown` | `on` after somebody walked all the way down, `off` 3 seconds later                                        |
 
 If several people are on the stairs at the same time, only one walk is published after the last one has left.
+
+Enable `HA-autodiscovery` on the _Usermod_ Settings page to add these sensors to Home Assistant automatically, using its
+[MQTT discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery). Disabling it removes them again.
 
 Have fun with this usermod
 
@@ -182,6 +188,7 @@ Modifications @blazoncek
 2026-12
 
 - Added optional position sensor to follow the person on the stairs.
+- Added optional Home Assistant discovery.
 
 2021-04
 
