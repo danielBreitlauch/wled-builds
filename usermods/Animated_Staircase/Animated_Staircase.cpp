@@ -451,7 +451,8 @@ class Animated_Staircase : public Usermod {
       lastStep = step;
     }
 
-    // True if somebody is on the stairs, but the sensor can't see the person anymore
+    // True if somebody is on the stairs, but the sensor can't see the person anymore.
+    // Needs progress and therefore two measurements, a single wrong echo must not light up everything.
     bool isPersonLost() const { return progress >= 0 && (millis() - lastSeenTime) > LOST_SIGHT_MS; }
 
     // Number of steps to light up, counted from the end where the person entered
@@ -599,9 +600,18 @@ class Animated_Staircase : public Usermod {
         { usePositionSensor ? positionTriggerPin : (int8_t)-1, true }, // keep the pins free while the sensor is not used
         { usePositionSensor ? positionEchoPin : (int8_t)-1, false },
       };
+      // The position sensor can't share a pin with another sensor, the pin manager does not check for pins used twice in one request
+      const int8_t otherPins[] = {
+        topPIRorTriggerPin, useUSSensorTop ? topEchoPin : (int8_t)-1,
+        bottomPIRorTriggerPin, useUSSensorBottom ? bottomEchoPin : (int8_t)-1,
+      };
+      bool isPinShared = pins[4].pin >= 0 && pins[4].pin == pins[5].pin;
+      for (int8_t pin : otherPins) {
+        if (pin >= 0 && (pin == pins[4].pin || pin == pins[5].pin)) isPinShared = true;
+      }
       // NOTE: this *WILL* return TRUE if all the pins are set to -1.
       //       this is *BY DESIGN*.
-      if (!PinManager::allocateMultiplePins(pins, 6, PinOwner::UM_AnimatedStaircase)) {
+      if (isPinShared || !PinManager::allocateMultiplePins(pins, 6, PinOwner::UM_AnimatedStaircase)) {
         topPIRorTriggerPin = -1;
         topEchoPin = -1;
         bottomPIRorTriggerPin = -1;
