@@ -464,7 +464,7 @@ class Animated_Staircase : public Usermod {
 
     // True if the opposite end was reached and everybody has left the stairs
     bool isWalkCompleted() const {
-      return hasPositionSensor() && exitReached && (millis() - lastSeenTime) > STAIRS_EMPTY_MS;
+      return hasPositionSensor() && exitReached && !isPersonVisible() && (millis() - lastSeenTime) > STAIRS_EMPTY_MS;
     }
 
     // Time in ms to keep the light on after the last movement
@@ -870,8 +870,10 @@ class Animated_Staircase : public Usermod {
           PinManager::deallocatePin(oldTopBPin, PinOwner::UM_AnimatedStaircase);
           PinManager::deallocatePin(oldBottomAPin, PinOwner::UM_AnimatedStaircase);
           PinManager::deallocatePin(oldBottomBPin, PinOwner::UM_AnimatedStaircase);
-          PinManager::deallocatePin(oldPositionAPin, PinOwner::UM_AnimatedStaircase);
-          PinManager::deallocatePin(oldPositionBPin, PinOwner::UM_AnimatedStaircase);
+          if (oldUsePositionSensor) { // not allocated otherwise
+            PinManager::deallocatePin(oldPositionAPin, PinOwner::UM_AnimatedStaircase);
+            PinManager::deallocatePin(oldPositionBPin, PinOwner::UM_AnimatedStaircase);
+          }
         }
         if (changed) setup();
         if (haAutodiscovery || oldHaAutodiscovery) nextDiscoveryEntity = 0; // add or remove entities
